@@ -39,10 +39,6 @@ class Abilities_Bridge_OAuth_Router {
 		// Register OAuth admin page for login redirect support.
 		add_action( 'admin_menu', array( __CLASS__, 'register_admin_page' ) );
 
-		// Enable cookie authentication for our REST API endpoints.
-		// This allows form POSTs from wp-admin pages to authenticate via cookies.
-		add_filter( 'rest_authentication_errors', array( __CLASS__, 'allow_cookie_authentication' ), 100 );
-
 		// Block OAuth tokens from accessing WordPress core endpoints.
 		// OAuth tokens should only access plugin endpoints for security.
 		add_filter( 'rest_pre_dispatch', array( 'Abilities_Bridge_OAuth_Token_Validator', 'restrict_oauth_to_plugin_endpoints' ), 10, 3 );
@@ -66,42 +62,19 @@ class Abilities_Bridge_OAuth_Router {
 	}
 
 	/**
-	 * Allow cookie authentication for our REST API endpoints
+	 * Former REST cookie-authentication override (no longer registered).
 	 *
-	 * By default, WordPress REST API disables cookie authentication for security.
-	 * We need to explicitly enable it for our OAuth form submissions.
+	 * Earlier versions hooked this into rest_authentication_errors to restore the
+	 * cookie session for the authorize endpoint without a REST nonce. That allowed
+	 * cross-site requests to any REST route, so it was removed in 1.4.2. The consent
+	 * form now carries a standard wp_rest nonce and WordPress core authenticates it.
+	 * Kept as a pass-through so existing callers do not fatal.
 	 *
+	 * @deprecated 1.4.2
 	 * @param WP_Error|mixed $result Authentication result.
-	 * @return WP_Error|mixed
+	 * @return WP_Error|mixed Unchanged result.
 	 */
 	public static function allow_cookie_authentication( $result ) {
-		// Only check for our authorize endpoint to avoid noise.
-		$request_uri           = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
-		$is_authorize_endpoint = strpos( $request_uri, '/wp-json/abilities-bridge-mcp/v1/authorize' ) !== false;
-
-		// CRITICAL FIX: Even if another filter authenticated, we MUST set the current user.
-		// because WordPress REST API authentication doesn't automatically set the user.
-		if ( $is_authorize_endpoint ) {
-			// Check if user is already set.
-			$current_user_id = get_current_user_id();
-
-			if ( ! $current_user_id ) {
-				// User not set yet - try to set from cookies.
-				// Determine the current user from cookies.
-				$user_id = wp_validate_auth_cookie( '', 'logged_in' );
-
-				if ( $user_id ) {
-					// Set the current user so is_user_logged_in() will work.
-					wp_set_current_user( $user_id );
-
-					// Return true to indicate successful authentication.
-					return true;
-				}
-			}
-			// Else: User already set by another filter - continue.
-		}
-
-		// Return the original result if we're not on our endpoint or if WP_Error.
 		return $result;
 	}
 

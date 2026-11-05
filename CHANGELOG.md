@@ -5,6 +5,11 @@ All notable changes to Abilities Bridge will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.2] - 2026-11-05
+
+### Security
+- Removed the `rest_authentication_errors` override that restored the cookie session, without a REST nonce, for any request whose URI contained `/wp-json/abilities-bridge-mcp/v1/authorize` (including in a query parameter). A cross-site request in a logged-in administrator's browser could use it to call any REST route, e.g. to create an administrator account. The OAuth consent form now carries a `wp_rest` nonce so core cookie authentication applies normally. Reported by Enrico Marcolini, Claudio Marchesini and Dottor Marc.
+
 ## [1.3.3] - 2026-07-04
 
 ### Fixed

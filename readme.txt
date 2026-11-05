@@ -2,9 +2,9 @@
 Contributors: joe12345campbell
 Tags: ai, claude, openai, mcp, abilities
 Requires at least: 6.2
-Tested up to: 6.9
+Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.4.1
+Stable tag: 1.4.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -136,6 +136,9 @@ Beacon Campaign Sender is a separate plugin that connects to Abilities Bridge as
 6. Ability permissions list with core read-only abilities and authorized abilities
 
 == Changelog ==
+
+= 1.4.2 =
+* Security: removed the REST cookie-authentication override that could let a cross-site request made in a logged-in administrator's browser reach any REST route without a nonce. The OAuth consent form now sends a standard wp_rest nonce and WordPress core handles cookie authentication. Thanks to Enrico Marcolini, Claudio Marchesini and Dottor Marc for the responsible disclosure. All users should update immediately.
 
 = 1.4.1 =
 * New: sign-in duration setting on the Connect Claude tab (applies to ChatGPT too) - choose 1 hour, 1 day, 30 days (default), 1 year, or never expires. Shortening the duration revokes existing access tokens immediately; refresh tokens now slide (extended on every refresh) and expired tokens are pruned daily. Filters: `abilities_bridge_access_token_lifetime`, `abilities_bridge_refresh_token_lifetime`
