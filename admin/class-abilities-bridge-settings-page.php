@@ -785,7 +785,7 @@ class Abilities_Bridge_Settings_Page {
 				value="1"
 				<?php checked( $enabled, true ); ?>
 			/>
-			<?php esc_html_e( 'If Claude Fable 5.1 (or Fable 5) declines a request, retry it once with Claude Opus 5.', 'abilities-bridge' ); ?>
+			<?php esc_html_e( 'If a Claude Fable model declines a request, retry it once with Claude Opus 5.5.', 'abilities-bridge' ); ?>
 		</label>
 		<p class="description">
 			<?php esc_html_e( 'This makes a second billable AI request only after a definite Fable safety refusal, never after an error or timeout. The chat and job activity identify which model answered.', 'abilities-bridge' ); ?>

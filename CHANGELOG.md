@@ -5,6 +5,26 @@ All notable changes to Abilities Bridge will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.3] - 2026-12-14
+
+### Added
+- Claude Opus 5.5 (recommended default), Fable 5.2 (premium), Sonnet 5.5 (economical) and Haiku 5.5. OpenAI GPT-6.2 Sol (recommended default), GPT-6.3 Astra (premium), GPT-6 Luna (economical) and GPT-6.1 Terra.
+- `Abilities_Bridge_Model_Catalog`: a single source of truth for model IDs, labels, groups, limits, output floors, reasoning effort and refusal fallback. The API classes, AI provider, token calculator and admin read from it.
+- Filters `abilities_bridge_claude_reasoning_effort` and `abilities_bridge_loopback_sslverify`.
+
+### Changed
+- Saved model selections are preserved. Default-following users move to Opus 5.5 / GPT-6.2 Sol, both cheaper than the previous defaults. Older models are labelled "Previous generation".
+- The Fable refusal fallback now retries on Claude Opus 5.5, and the disclosure names the model that answered.
+- Opus 5.5 is sent `output_config.effort: high`, and new OpenAI models `reasoning.effort: medium`.
+- The dashboard's model and provider pickers are button groups. Front row = `Abilities_Bridge_Model_Catalog::primary_ids()` (Recommended / Premium / Economical); the rest sit behind "More models". The hidden `<select>` remains the source of truth, and AJAX provider/model responses now include `primary_models`.
+- `phpunit.xml.dist` no longer lists the missing integration suite.
+
+### Fixed
+- Preserved-thinking models (Fable 5.1/5.2, Opus 5.5, Sonnet 5.5, Haiku 5.5) send `thinking.block_binding.prefix_mismatch_behavior: drop_block` with the `thinking-binding-controls-2026-08-01` beta. Without it, Fable 5.2 returns a 400 whenever replayed history differs (edited system prompt, image placeholders, changed tool list). This was verified live.
+
+### Security
+- Chat-job loopbacks set `redirection => 0` and verify TLS once a background probe (`abilities_bridge_probe_loopback_tls`, result cached for a week in `abilities_bridge_loopback_tls`) shows the certificate verifies; a verified result stays in force while a stale one is rechecked. Otherwise the core `https_local_ssl_verify` default applies. The WP-Cron backstop is unchanged.
+
 ## [1.4.2] - 2026-11-05
 
 ### Security

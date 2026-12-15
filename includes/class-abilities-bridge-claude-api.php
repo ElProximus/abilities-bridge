@@ -45,17 +45,7 @@ class Abilities_Bridge_Claude_API {
 	 * @return array Model ID => Display name
 	 */
 	public static function get_available_models() {
-		return array(
-			'claude-opus-5'             => 'Opus 5 (Recommended)',
-			'claude-fable-5-1'          => 'Fable 5.1 (Maximum Capability — premium pricing, slower)',
-			'claude-sonnet-5'           => 'Sonnet 5 (Fast & Economical)',
-			'claude-fable-5'            => 'Fable 5 (Legacy)',
-			'claude-opus-4-8'           => 'Opus 4.8 (Legacy)',
-			'claude-opus-4-7'           => 'Opus 4.7 (Legacy)',
-			'claude-opus-4-6'           => 'Opus 4.6 (Legacy)',
-			'claude-sonnet-4-6'         => 'Sonnet 4.6 (Legacy)',
-			'claude-haiku-4-5-20251001' => 'Haiku 4.5 (Legacy — fastest)',
-		);
+		return Abilities_Bridge_Model_Catalog::for_provider( Abilities_Bridge_Model_Catalog::PROVIDER_ANTHROPIC );
 	}
 
 	/**
@@ -67,23 +57,42 @@ class Abilities_Bridge_Claude_API {
 	 * @return string Display name without the parenthetical hint, or the raw ID.
 	 */
 	public static function get_model_display_name( $model ) {
-		$models = self::get_available_models();
-		if ( ! isset( $models[ $model ] ) ) {
-			return (string) $model;
-		}
-
-		return 'Claude ' . trim( preg_replace( '/\s*\(.*$/', '', $models[ $model ] ) );
+		return (string) Abilities_Bridge_Model_Catalog::field( $model, 'name', (string) $model );
 	}
 
 	/**
-	 * Models whose safety refusal may be retried once on Claude Opus 5.
+	 * Models whose safety refusal may be retried once on another Claude model.
 	 *
 	 * @since 1.4.1
 	 *
 	 * @return string[] Model IDs.
 	 */
 	public static function get_fallback_eligible_models() {
-		return array( 'claude-fable-5-1', 'claude-fable-5' );
+		return Abilities_Bridge_Model_Catalog::ids_with( 'fallback_to', Abilities_Bridge_Model_Catalog::PROVIDER_ANTHROPIC );
+	}
+
+	/**
+	 * Explicit effort for a Claude model, or '' to let the API default apply.
+	 *
+	 * @since 1.4.3
+	 *
+	 * @param string $model Model ID.
+	 * @return string One of low|medium|high|xhigh|max, or ''.
+	 */
+	public static function get_reasoning_effort( $model ) {
+		$effort = (string) Abilities_Bridge_Model_Catalog::field( $model, 'effort', '' );
+
+		/**
+		 * Filter the effort sent to Anthropic for a model.
+		 *
+		 * @since 1.4.3
+		 *
+		 * @param string $effort Effort level or '' to omit.
+		 * @param string $model  Model ID.
+		 */
+		$effort = (string) apply_filters( 'abilities_bridge_claude_reasoning_effort', $effort, $model );
+
+		return in_array( $effort, array( 'low', 'medium', 'high', 'xhigh', 'max' ), true ) ? $effort : '';
 	}
 
 	/**
@@ -92,7 +101,7 @@ class Abilities_Bridge_Claude_API {
 	 * @return string
 	 */
 	public static function get_default_model() {
-		return 'claude-opus-5';
+		return Abilities_Bridge_Model_Catalog::default_model( Abilities_Bridge_Model_Catalog::PROVIDER_ANTHROPIC );
 	}
 
 	/**
@@ -220,8 +229,9 @@ Important: Abilities are managed by the site administrator. If an ability you ne
 
 		// Claude 5 models think by default and thinking counts against
 		// max_tokens, so the older 4096 budget can truncate visible output.
-		if ( in_array( $model, array( 'claude-opus-5', 'claude-sonnet-5', 'claude-fable-5-1', 'claude-fable-5' ), true ) && $max_tokens <= 4096 ) {
-			$max_tokens = 16000;
+		$output_floor = (int) Abilities_Bridge_Model_Catalog::field( $model, 'output_floor', 0 );
+		if ( $output_floor > 0 && $max_tokens <= 4096 ) {
+			$max_tokens = $output_floor;
 		}
 
 		$body = array(
@@ -229,6 +239,25 @@ Important: Abilities are managed by the site administrator. If an ability you ne
 			'max_tokens' => $max_tokens,
 			'messages'   => $messages,
 		);
+
+		$beta_headers = array( 'context-management-2025-06-27' );
+
+		// Preserved-thinking models reject a replayed thinking block whose
+		// earlier history changed (older images become placeholders, the tool
+		// list follows permissions). drop_block makes the API discard those
+		// blocks and continue instead of failing the chat with a 400.
+		if ( Abilities_Bridge_Model_Catalog::field( $model, 'thinking_binding', false ) ) {
+			$body['thinking'] = array(
+				'type'          => 'adaptive',
+				'block_binding' => array( 'prefix_mismatch_behavior' => 'drop_block' ),
+			);
+			$beta_headers[]   = 'thinking-binding-controls-2026-08-01';
+		}
+
+		$effort = self::get_reasoning_effort( $model );
+		if ( '' !== $effort ) {
+			$body['output_config'] = array( 'effort' => $effort );
+		}
 
 		// Add system prompt with prompt caching.
 		$system_prompt = $this->get_system_prompt();
@@ -262,7 +291,7 @@ Important: Abilities are managed by the site administrator. If an ability you ne
 					'Content-Type'      => 'application/json',
 					'x-api-key'         => $this->api_key,
 					'anthropic-version' => '2023-06-01',
-					'anthropic-beta'    => 'context-management-2025-06-27',
+					'anthropic-beta'    => implode( ',', $beta_headers ),
 				),
 				'body'    => wp_json_encode( $body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ),
 			)
@@ -332,7 +361,7 @@ Important: Abilities are managed by the site administrator. If an ability you ne
 			$fallback_enabled = apply_filters( 'abilities_bridge_fable_fallback_enabled', $fallback_enabled );
 			$error_data       = array( 'model' => $model );
 			if ( in_array( $model, self::get_fallback_eligible_models(), true ) && $fallback_enabled ) {
-				$error_data['fallback_model'] = 'claude-opus-5';
+				$error_data['fallback_model'] = (string) Abilities_Bridge_Model_Catalog::field( $model, 'fallback_to', '' );
 			}
 
 			return new WP_Error(

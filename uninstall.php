@@ -305,12 +305,16 @@ function abilities_bridge_uninstall_current_site() {
 	// Delete pending in-flight OAuth state (stored as an option since 1.3.3).
 	delete_option( 'abilities_bridge_oauth_pending' );
 
+	// Delete the remembered loopback TLS check (since 1.4.3).
+	delete_option( 'abilities_bridge_loopback_tls' );
+
 	// Unschedule any cron jobs.
 	wp_clear_scheduled_hook( 'abilities_bridge_oauth_cleanup' );
 	wp_clear_scheduled_hook( 'abilities_bridge_log_cleanup' );
 	wp_clear_scheduled_hook( 'abilities_bridge_daily_cleanup' );
 	wp_clear_scheduled_hook( 'abilities_bridge_run_chat_job' );
 	wp_clear_scheduled_hook( 'abilities_bridge_recover_openai_chat_job' );
+	wp_clear_scheduled_hook( 'abilities_bridge_probe_loopback_tls' );
 }
 
 if ( is_multisite() ) {

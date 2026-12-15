@@ -16,7 +16,7 @@ Abilities Bridge provides two interfaces for connecting AI to your WordPress sit
 - **Memory Tool** - AI can maintain persistent notes in database-backed storage
 - **Abilities Execution** - Run authorized WordPress Abilities with permission controls
 - **Conversation Management** - Save, resume, and manage multiple conversations
-- **AI Models** - Claude Opus 5, Fable 5, and Sonnet 5 plus legacy Claude models; OpenAI GPT-5.6 Terra, Sol, and Luna plus legacy GPT-5 models
+- **AI Models** - Claude Opus 5.5, Fable 5.2, Sonnet 5.5 and Haiku 5.5; OpenAI GPT-6.2 Sol, GPT-6.3 Astra, GPT-6 Luna and GPT-6.1 Terra; previous models stay selectable
 - **OpenAI Responses API** - OpenAI chat requests now use the Responses API for modern tool calling and conversation handling
 - **OAuth 2.0** - Secure authentication for MCP connections
 

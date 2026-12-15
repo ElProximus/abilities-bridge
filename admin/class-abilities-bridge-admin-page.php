@@ -155,6 +155,10 @@ class Abilities_Bridge_Admin_Page {
 				'nonce'       => wp_create_nonce( 'abilities_bridge_nonce' ),
 				'user_id'     => get_current_user_id(),
 				'attachments' => Abilities_Bridge_Attachments::get_config(),
+				'i18n'        => array(
+					'moreModels'  => __( 'More models', 'abilities-bridge' ),
+					'fewerModels' => __( 'Fewer models', 'abilities-bridge' ),
+				),
 			)
 		);
 	}
@@ -871,15 +875,18 @@ class Abilities_Bridge_Admin_Page {
 			wp_send_json_success( $token_usage );
 		} else {
 			// Return empty token usage for no conversation.
+			$empty_provider = Abilities_Bridge_AI_Provider::get_current_provider();
+			$empty_model    = Abilities_Bridge_AI_Provider::get_selected_model( $empty_provider );
+			$empty_limits   = Abilities_Bridge_Model_Catalog::limits( $empty_model, $empty_provider );
 			wp_send_json_success(
 				array(
 					'messages'     => 0,
 					'system'       => 0,
 					'tools'        => 0,
 					'total'        => 0,
-					'model'        => 'claude-sonnet-4.5-20250929',
-					'input_limit'  => 200000,
-					'output_limit' => 64000,
+					'model'        => $empty_model,
+					'input_limit'  => $empty_limits['input'],
+					'output_limit' => $empty_limits['output'],
 					'percentage'   => 0,
 					'status'       => 'no_conversation',
 				)
@@ -1034,6 +1041,7 @@ class Abilities_Bridge_Admin_Page {
 				'model_name'       => isset( $available_models[ $model ] ) ? $available_models[ $model ] : $model,
 				'model_guidance'   => Abilities_Bridge_AI_Provider::get_model_guidance( $model, $provider ),
 				'available_models' => $available_models,
+				'primary_models'   => Abilities_Bridge_AI_Provider::get_primary_models( $provider ),
 			)
 		);
 	}
@@ -1068,6 +1076,7 @@ class Abilities_Bridge_Admin_Page {
 					'model_name'       => isset( $available_models[ $model ] ) ? $available_models[ $model ] : $model,
 					'model_guidance'   => Abilities_Bridge_AI_Provider::get_model_guidance( $model, $provider ),
 					'available_models' => $available_models,
+					'primary_models'   => Abilities_Bridge_AI_Provider::get_primary_models( $provider ),
 				)
 			);
 		} else {
@@ -1097,6 +1106,7 @@ class Abilities_Bridge_Admin_Page {
 				'model_name'       => isset( $available_models[ $model ] ) ? $available_models[ $model ] : $model,
 				'model_guidance'   => Abilities_Bridge_AI_Provider::get_model_guidance( $model, $provider ),
 				'available_models' => $available_models,
+				'primary_models'   => Abilities_Bridge_AI_Provider::get_primary_models( $provider ),
 			)
 		);
 	}

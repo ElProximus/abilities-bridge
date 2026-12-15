@@ -27,6 +27,20 @@ if ( ! defined( 'ABILITIES_BRIDGE_CONTENT_DIR' ) ) {
 	define( 'ABILITIES_BRIDGE_CONTENT_DIR', sys_get_temp_dir() . '/abilities-bridge-test/' );
 }
 
+// Same class-file convention as the plugin's own autoloader.
+spl_autoload_register(
+	static function ( $class_name ) {
+		$prefix = 'Abilities_Bridge_';
+		if ( 0 !== strncmp( $prefix, $class_name, strlen( $prefix ) ) ) {
+			return;
+		}
+		$file = ABILITIES_BRIDGE_PLUGIN_DIR . 'includes/class-abilities-bridge-' . str_replace( '_', '-', strtolower( substr( $class_name, strlen( $prefix ) ) ) ) . '.php';
+		if ( file_exists( $file ) ) {
+			require_once $file;
+		}
+	}
+);
+
 if ( ! defined( 'MINUTE_IN_SECONDS' ) ) {
 	define( 'MINUTE_IN_SECONDS', 60 );
 }

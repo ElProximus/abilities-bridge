@@ -396,8 +396,9 @@ class Abilities_Bridge_Message_Processor {
 						array(
 							'type' => 'text',
 							'text' => sprintf(
-								/* translators: %s: the Claude model that declined the request. */
-								__( '_Answered by Claude Opus 5 after %s declined the request._', 'abilities-bridge' ),
+								/* translators: 1: the Claude model that answered, 2: the Claude model that declined the request. */
+								__( '_Answered by %1$s after %2$s declined the request._', 'abilities-bridge' ),
+								Abilities_Bridge_Claude_API::get_model_display_name( $attempt_model ),
 								Abilities_Bridge_Claude_API::get_model_display_name( $model )
 							),
 						)
@@ -412,7 +413,7 @@ class Abilities_Bridge_Message_Processor {
 				$fallback_used = true;
 				$retry         = 0;
 				if ( is_object( $job ) ) {
-					Abilities_Bridge_Chat_Jobs::touch_activity( $job->id, $lock, __( 'Fable declined; waiting for Claude Opus', 'abilities-bridge' ) );
+					Abilities_Bridge_Chat_Jobs::touch_activity( $job->id, $lock, __( 'Fable declined; retrying on another Claude model', 'abilities-bridge' ) );
 				}
 				continue;
 			}

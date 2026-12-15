@@ -50,17 +50,7 @@ class Abilities_Bridge_OpenAI_API {
 	 * @return array Model ID => Display name
 	 */
 	public static function get_available_models() {
-		return array(
-			'gpt-5.6-terra' => 'GPT-5.6 Terra (Recommended)',
-			'gpt-6-astra'   => 'GPT-6 Astra (Maximum Capability — premium pricing, slower)',
-			'gpt-5.6-sol'   => 'GPT-5.6 Sol (Higher Quality)',
-			'gpt-5.6-luna'  => 'GPT-5.6 Luna (Fastest & Cheapest)',
-			'gpt-5.5'       => 'GPT-5.5 (Previous generation)',
-			'gpt-5.4'       => 'GPT-5.4 (Previous generation)',
-			'gpt-5.2'       => 'GPT-5.2 (Previous generation)',
-			'gpt-5.1'       => 'GPT-5.1 (Previous generation)',
-			'gpt-5'         => 'GPT-5 (Previous generation)',
-		);
+		return Abilities_Bridge_Model_Catalog::for_provider( Abilities_Bridge_Model_Catalog::PROVIDER_OPENAI );
 	}
 
 	/**
@@ -88,7 +78,7 @@ class Abilities_Bridge_OpenAI_API {
 	 * @return string[] Model IDs.
 	 */
 	public static function get_reasoning_models() {
-		return array( 'gpt-6-astra', 'gpt-5.6-terra', 'gpt-5.6-sol', 'gpt-5.6-luna' );
+		return Abilities_Bridge_Model_Catalog::ids_with( 'reasoning', Abilities_Bridge_Model_Catalog::PROVIDER_OPENAI );
 	}
 
 	/**
@@ -101,7 +91,8 @@ class Abilities_Bridge_OpenAI_API {
 	 * @return int
 	 */
 	public static function get_reasoning_output_floor( $model ) {
-		return 'gpt-6-astra' === $model ? 25000 : 16000;
+		$floor = (int) Abilities_Bridge_Model_Catalog::field( $model, 'output_floor', 0 );
+		return $floor > 0 ? $floor : 16000;
 	}
 
 	/**
@@ -114,7 +105,7 @@ class Abilities_Bridge_OpenAI_API {
 	 * @return string One of low|medium|high|xhigh|max, or ''.
 	 */
 	public static function get_reasoning_effort( $model ) {
-		$effort = 'gpt-6-astra' === $model ? 'medium' : '';
+		$effort = (string) Abilities_Bridge_Model_Catalog::field( $model, 'effort', '' );
 
 		/**
 		 * Filter the reasoning effort sent to OpenAI for a model.
@@ -135,7 +126,7 @@ class Abilities_Bridge_OpenAI_API {
 	 * @return string
 	 */
 	public static function get_default_model() {
-		return 'gpt-5.6-terra';
+		return Abilities_Bridge_Model_Catalog::default_model( Abilities_Bridge_Model_Catalog::PROVIDER_OPENAI );
 	}
 
 	/**
@@ -168,9 +159,9 @@ class Abilities_Bridge_OpenAI_API {
 
 		$model = self::normalize_model( $model );
 
-		// GPT-5.6 and GPT-6 reasoning tokens count against max_output_tokens.
+		// Reasoning tokens count against max_output_tokens.
 		// The older 4096 chat budget can consume the entire allowance before
-		// visible text. OpenAI recommends at least 25,000 for GPT-6 Astra.
+		// visible text. OpenAI recommends at least 25,000 for Astra models.
 		if ( in_array( $model, self::get_reasoning_models(), true ) && $max_tokens <= 4096 ) {
 			$max_tokens = self::get_reasoning_output_floor( $model );
 		}

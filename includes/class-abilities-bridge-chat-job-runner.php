@@ -16,6 +16,10 @@ class Abilities_Bridge_Chat_Job_Runner {
 
 	const CRON_HOOK          = 'abilities_bridge_run_chat_job';
 	const RECOVERY_CRON_HOOK = 'abilities_bridge_recover_openai_chat_job';
+	const TLS_PROBE_HOOK     = 'abilities_bridge_probe_loopback_tls';
+	const TLS_OPTION         = 'abilities_bridge_loopback_tls';
+	const TLS_PING_ACTION    = 'abilities_bridge_loopback_ping';
+	const TLS_PING_REPLY     = 'abilities-bridge-loopback-ok';
 
 	/**
 	 * Register loopback and cron entry points.
@@ -25,6 +29,109 @@ class Abilities_Bridge_Chat_Job_Runner {
 		add_action( 'wp_ajax_nopriv_abilities_bridge_chat_job_run', array( $this, 'handle_loopback' ) );
 		add_action( self::CRON_HOOK, array( $this, 'handle_cron' ), 10, 2 );
 		add_action( self::RECOVERY_CRON_HOOK, array( $this, 'handle_recovery_cron' ), 10, 2 );
+		add_action( 'wp_ajax_' . self::TLS_PING_ACTION, array( __CLASS__, 'handle_ping' ) );
+		add_action( 'wp_ajax_nopriv_' . self::TLS_PING_ACTION, array( __CLASS__, 'handle_ping' ) );
+		add_action( self::TLS_PROBE_HOOK, array( __CLASS__, 'probe_loopback_tls' ) );
+	}
+
+	/**
+	 * Request arguments for a loopback that carries a job token.
+	 *
+	 * Redirects are never followed, so a site that redirects admin-ajax.php
+	 * cannot forward the token to another host. The certificate is verified
+	 * whenever a background probe has shown that it verifies on this site;
+	 * otherwise the WordPress core loopback default applies (the same one
+	 * core uses for its own cron spawn), so self-signed local sites keep
+	 * working. The cron backstop covers any loopback that fails.
+	 *
+	 * @since 1.4.3
+	 *
+	 * @return array
+	 */
+	public static function loopback_request_args() {
+		return array(
+			'redirection' => 0,
+			'sslverify'   => self::loopback_sslverify(),
+		);
+	}
+
+	/**
+	 * Whether loopbacks should verify the TLS certificate.
+	 *
+	 * @since 1.4.3
+	 *
+	 * @return bool
+	 */
+	public static function loopback_sslverify() {
+		$verify = (bool) apply_filters( 'https_local_ssl_verify', false );
+
+		if ( 'https' === wp_parse_url( admin_url( 'admin-ajax.php' ), PHP_URL_SCHEME ) ) {
+			$state = get_option( self::TLS_OPTION );
+			$fresh = is_array( $state ) && isset( $state['checked'] ) && ( time() - (int) $state['checked'] ) < WEEK_IN_SECONDS;
+			// The last good result stands while a recheck is pending, so a
+			// verified site never drops back to unverified loopbacks.
+			if ( is_array( $state ) && ! empty( $state['verified'] ) ) {
+				$verify = true;
+			}
+			if ( ! $fresh && ! wp_next_scheduled( self::TLS_PROBE_HOOK ) ) {
+				wp_schedule_single_event( time() + 5, self::TLS_PROBE_HOOK );
+			}
+		}
+
+		/**
+		 * Filter whether chat-job loopbacks verify the site's TLS certificate.
+		 *
+		 * @since 1.4.3
+		 *
+		 * @param bool $verify Whether to verify.
+		 */
+		return (bool) apply_filters( 'abilities_bridge_loopback_sslverify', $verify );
+	}
+
+	/**
+	 * Background check: does a verified HTTPS loopback reach this site?
+	 * Carries no job token. The result is remembered for a week.
+	 *
+	 * @since 1.4.3
+	 *
+	 * @return bool Whether verification succeeded.
+	 */
+	public static function probe_loopback_tls() {
+		$response = wp_remote_post(
+			admin_url( 'admin-ajax.php' ),
+			array(
+				'timeout'     => 10,
+				'redirection' => 0,
+				'sslverify'   => true,
+				'body'        => array( 'action' => self::TLS_PING_ACTION ),
+			)
+		);
+		$verified = ! is_wp_error( $response )
+			&& 200 === (int) wp_remote_retrieve_response_code( $response )
+			&& self::TLS_PING_REPLY === trim( (string) wp_remote_retrieve_body( $response ) );
+
+		update_option(
+			self::TLS_OPTION,
+			array(
+				'verified' => $verified,
+				'checked'  => time(),
+			),
+			false
+		);
+
+		return $verified;
+	}
+
+	/**
+	 * Answer the TLS probe. Reveals nothing beyond a fixed marker.
+	 *
+	 * @since 1.4.3
+	 */
+	public static function handle_ping() {
+		nocache_headers();
+		header( 'Content-Type: text/plain; charset=utf-8' );
+		echo esc_html( self::TLS_PING_REPLY );
+		exit;
 	}
 
 	/**
@@ -85,15 +192,17 @@ class Abilities_Bridge_Chat_Job_Runner {
 
 		wp_remote_post(
 			admin_url( 'admin-ajax.php' ),
-			array(
-				'blocking'  => false,
-				'timeout'   => 1,
-				'sslverify' => apply_filters( 'https_local_ssl_verify', false ),
-				'body'      => array(
-					'action'       => 'abilities_bridge_chat_job_run',
-					'job_id'       => (int) $job->id,
-					'runner_token' => (string) $job->runner_token,
-				),
+			array_merge(
+				self::loopback_request_args(),
+				array(
+					'blocking' => false,
+					'timeout'  => 1,
+					'body'     => array(
+						'action'       => 'abilities_bridge_chat_job_run',
+						'job_id'       => (int) $job->id,
+						'runner_token' => (string) $job->runner_token,
+					),
+				)
 			)
 		);
 

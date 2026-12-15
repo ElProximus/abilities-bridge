@@ -4,7 +4,7 @@ Tags: ai, claude, openai, mcp, abilities
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.4.2
+Stable tag: 1.4.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -13,7 +13,7 @@ MCP server for WordPress. Connect Claude AI or OpenAI to execute WordPress Abili
 
 == Description ==
 
-**Making Connections Possible** | Now with the Claude 5 family (Opus 5, Sonnet 5, Fable 5) and durable background chat: long AI conversations survive page reloads, closed tabs, and slow hosts
+**Making Connections Possible** | Now with Claude Opus 5.5, Fable 5.2, Sonnet 5.5 and Haiku 5.5, OpenAI GPT-6.2 Sol, GPT-6.3 Astra and GPT-6 Luna, and durable background chat: long AI conversations survive page reloads, closed tabs, and slow hosts
 
 Abilities Bridge connects AI to your WordPress site. Use the built-in admin chat, connect via MCP to Claude Desktop, or integrate with other MCP-compatible applications. Supports both Anthropic (Claude) and OpenAI models.
 
@@ -136,6 +136,16 @@ Beacon Campaign Sender is a separate plugin that connects to Abilities Bridge as
 6. Ability permissions list with core read-only abilities and authorized abilities
 
 == Changelog ==
+
+= 1.4.3 =
+* New: Claude Opus 5.5 (new recommended default), Fable 5.2 (premium), Sonnet 5.5 (economical) and Haiku 5.5 (lowest cost)
+* New: OpenAI GPT-6.2 Sol (new recommended default), GPT-6.3 Astra (premium), GPT-6 Luna (economical) and GPT-6.1 Terra
+* Your saved model choice is never changed. Only users who never picked a model move to the new defaults, and both new defaults cost less than the old ones. Every older model stays selectable under "Previous generation"
+* Fix: on Claude Fable 5.2 and the 5.5 models, a chat no longer fails when its earlier history changes (an edited system prompt, an older image replaced by a placeholder, or a changed ability list). The outdated reasoning is set aside and the chat continues
+* Security: background chat workers never follow redirects, so the job token cannot be forwarded to another host, and they verify the site's TLS certificate wherever it can be verified (a confirmed result stays in force while the weekly recheck runs). Sites with self-signed certificates keep the WordPress default, and the WP-Cron backup still runs any job a failed request misses. Filter: `abilities_bridge_loopback_sslverify`
+* New: the chat's model and provider choices are buttons instead of dropdowns. The three main models are shown, and the rest sit behind a "More models" link
+* Fix: the notice shown after a Fable refusal now names the model that actually answered
+* Developer: every model is now defined in one place (`Abilities_Bridge_Model_Catalog`); new filter `abilities_bridge_claude_reasoning_effort`
 
 = 1.4.2 =
 * Security: removed the REST cookie-authentication override that could let a cross-site request made in a logged-in administrator's browser reach any REST route without a nonce. The OAuth consent form now sends a standard wp_rest nonce and WordPress core handles cookie authentication. Thanks to Enrico Marcolini, Claudio Marchesini and Dottor Marc for the responsible disclosure. All users should update immediately.

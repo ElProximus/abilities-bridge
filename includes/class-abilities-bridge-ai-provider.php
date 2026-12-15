@@ -235,6 +235,18 @@ class Abilities_Bridge_AI_Provider {
 	}
 
 	/**
+	 * Front-row model IDs for the picker; the rest go behind "More models".
+	 *
+	 * @param string|null $provider Provider key.
+	 * @return string[]
+	 */
+	public static function get_primary_models( $provider = null ) {
+		$provider = $provider ? $provider : self::get_current_provider();
+
+		return array_values( array_intersect( Abilities_Bridge_Model_Catalog::primary_ids( $provider ), array_keys( self::get_available_models( $provider ) ) ) );
+	}
+
+	/**
 	 * Get short admin guidance for a model.
 	 *
 	 * @param string|null $model Model identifier.
@@ -245,20 +257,9 @@ class Abilities_Bridge_AI_Provider {
 		$provider = $provider ? $provider : self::get_current_provider();
 		$model    = $model ? self::normalize_model_for_provider( $model, $provider ) : self::get_selected_model( $provider );
 
-		if ( self::PROVIDER_OPENAI === $provider && 'gpt-5.6-terra' === $model ) {
-			return __( 'GPT-5.6 Terra is the recommended balance for WordPress work. Durable chats run it in OpenAI background mode. Start a new conversation after switching models.', 'abilities-bridge' );
-		}
-
-		if ( self::PROVIDER_OPENAI === $provider && 'gpt-6-astra' === $model ) {
-			return __( 'GPT-6 Astra is OpenAI\'s most capable model, priced well above GPT-5.6 and slower to answer. Durable chats run it in OpenAI background mode. Start a new conversation after switching models.', 'abilities-bridge' );
-		}
-
-		if ( self::PROVIDER_OPENAI === $provider && 'gpt-5.6-sol' === $model ) {
-			return __( 'GPT-5.6 Sol favors higher-quality answers. Durable chats run it in OpenAI background mode. Start a new conversation after switching models.', 'abilities-bridge' );
-		}
-
-		if ( self::PROVIDER_OPENAI === $provider && 'gpt-5.6-luna' === $model ) {
-			return __( 'GPT-5.6 Luna is the fastest and least expensive GPT-5.6 option. Durable chats run it in OpenAI background mode. Start a new conversation after switching models.', 'abilities-bridge' );
+		$guidance = (string) Abilities_Bridge_Model_Catalog::field( $model, 'guidance', '' );
+		if ( '' !== $guidance ) {
+			return $guidance;
 		}
 
 		if ( self::PROVIDER_OPENAI === $provider ) {

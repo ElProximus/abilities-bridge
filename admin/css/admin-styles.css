@@ -186,6 +186,66 @@
 	outline: none;
 }
 
+/* Model and provider choices drawn as buttons (the <select> stays hidden). */
+.abilities-bridge-choice-buttons + .abilities-bridge-choice-source {
+	display: none;
+}
+
+.abilities-bridge-choice-buttons {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 8px;
+}
+
+.abilities-bridge-choice-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.abilities-bridge-choice-row[hidden] {
+	display: none;
+}
+
+.abilities-bridge-choice-more .abilities-bridge-choice {
+	min-height: 0;
+}
+
+.wp-core-ui .button.abilities-bridge-choice {
+	display: inline-flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 2px;
+	height: auto;
+	min-height: 44px;
+	padding: 6px 14px;
+	line-height: 1.3;
+	text-align: left;
+	white-space: normal;
+}
+
+.wp-core-ui .button.abilities-bridge-choice.is-selected {
+	background: #2271b1;
+	border-color: #2271b1;
+	color: #fff;
+}
+
+.abilities-bridge-choice-name {
+	font-weight: 600;
+}
+
+.abilities-bridge-choice-tag {
+	font-size: 11px;
+	opacity: 0.8;
+}
+
+.wp-core-ui .button-link.abilities-bridge-choice-toggle:disabled {
+	color: #646970;
+	cursor: default;
+	text-decoration: none;
+}
+
 .abilities-bridge-model-info {
 	padding: 8px;
 	background: #f0f6fc;

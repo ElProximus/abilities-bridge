@@ -95,6 +95,10 @@
 		$('#abilities-bridge-refresh-conversations').on('click', loadConversations);
 		$('#abilities-bridge-model-select').on('change', handleModelChange);
 		$('#abilities-bridge-provider-select').on('change', handleProviderChange);
+		$(document).on('click', '.abilities-bridge-choice', handleChoiceClick);
+		$(document).on('click', '.abilities-bridge-choice-toggle', handleChoiceToggle);
+		renderChoiceButtons('abilities-bridge-provider-select');
+		renderChoiceButtons('abilities-bridge-model-select');
 		$('#abilities-bridge-stop-button').on('click', handleStopRequest);
 
 		$('#abilities-bridge-chat-input').on('keydown', function(e) {
@@ -1043,7 +1047,7 @@
 				if (response.success) {
 					appendMessage('system', 'Provider changed to ' + response.data.provider_label + '. Starting new conversation...');
 
-					updateModelOptions(response.data.available_models, response.data.model);
+					updateModelOptions(response.data.available_models, response.data.model, response.data.primary_models);
 
 					handleNewConversation();
 
@@ -1066,21 +1070,104 @@
 	/**
 	 * Update model options based on provider
 	 */
-	function updateModelOptions(availableModels, selectedModel) {
+	function updateModelOptions(availableModels, selectedModel, primaryModels) {
 		const $select = $('#abilities-bridge-model-select');
 		if (!$select.length) {
 			return;
 		}
 
+		const primary = primaryModels || [];
 		$select.empty();
 		Object.keys(availableModels || {}).forEach(function(modelId) {
 			const name = availableModels[modelId];
-			const $option = $('<option></option>').val(modelId).text(name);
+			const $option = $('<option></option>').val(modelId).text(name)
+				.attr('data-primary', primary.indexOf(modelId) !== -1 ? '1' : '0');
 			if (modelId === selectedModel) {
 				$option.prop('selected', true);
 			}
 			$select.append($option);
 		});
+		renderChoiceButtons('abilities-bridge-provider-select');
+		renderChoiceButtons('abilities-bridge-model-select');
+	}
+
+	/**
+	 * Draw a hidden <select> as a row of buttons. The select stays the source
+	 * of truth, so its existing change handlers keep working. Options marked
+	 * data-primary="0" go behind a "More models" link; if no option is marked
+	 * primary, all are shown.
+	 */
+	function renderChoiceButtons(selectId) {
+		const $select = $('#' + selectId);
+		const $wrap = $('#' + selectId + '-buttons');
+		if (!$select.length || !$wrap.length) {
+			return;
+		}
+
+		const current = $select.val();
+		const $options = $select.find('option');
+		const anyPrimary = $options.filter('[data-primary="1"]').length > 0;
+		const $primaryRow = $('<div class="abilities-bridge-choice-row"></div>');
+		const $moreRow = $('<div class="abilities-bridge-choice-row abilities-bridge-choice-more"></div>');
+		let moreCount = 0;
+		let currentInMore = false;
+
+		$options.each(function() {
+			const $opt = $(this);
+			const value = String($opt.val());
+			const text = $.trim($opt.text());
+			const parts = text.match(/^(.*?)\s*\((.*)\)$/);
+			const selected = value === current;
+			const $btn = $('<button type="button" class="button abilities-bridge-choice"></button>')
+				.attr('data-value', value)
+				.attr('aria-pressed', selected ? 'true' : 'false')
+				.toggleClass('is-selected', selected);
+			$btn.append($('<span class="abilities-bridge-choice-name"></span>').text(parts ? parts[1] : text));
+			if (parts) {
+				$btn.append($('<span class="abilities-bridge-choice-tag"></span>').text(parts[2]));
+			}
+
+			if (!anyPrimary || $opt.attr('data-primary') === '1') {
+				$primaryRow.append($btn);
+			} else {
+				$moreRow.append($btn);
+				moreCount++;
+				currentInMore = currentInMore || selected;
+			}
+		});
+
+		const expanded = currentInMore || $wrap.data('expanded') === true;
+		$wrap.empty().append($primaryRow);
+		if (moreCount) {
+			const i18n = abilitiesBridgeData.i18n || {};
+			const label = expanded ? (i18n.fewerModels || 'Fewer models') : (i18n.moreModels || 'More models') + ' (' + moreCount + ')';
+			$wrap.append(
+				$('<button type="button" class="button-link abilities-bridge-choice-toggle"></button>')
+					.attr('aria-expanded', expanded ? 'true' : 'false')
+					.prop('disabled', currentInMore)
+					.text(label)
+			);
+			$moreRow.prop('hidden', !expanded);
+			$wrap.append($moreRow);
+		}
+	}
+
+	function handleChoiceClick() {
+		const $btn = $(this);
+		const selectId = $btn.closest('.abilities-bridge-choice-buttons').data('for');
+		const $select = $('#' + selectId);
+		const value = String($btn.attr('data-value'));
+		if (!$select.length || $select.val() === value) {
+			return;
+		}
+		$select.val(value).trigger('change');
+		renderChoiceButtons(selectId);
+	}
+
+	function handleChoiceToggle() {
+		const $wrap = $(this).closest('.abilities-bridge-choice-buttons');
+		$wrap.data('expanded', $wrap.data('expanded') !== true);
+		renderChoiceButtons($wrap.data('for'));
 	}
 
 	/**
@@ -1107,7 +1194,7 @@
 				},
 				success: function(response) {
 					if (response.success) {
-						updateModelOptions(response.data.available_models, conversationModel || response.data.model);
+						updateModelOptions(response.data.available_models, conversationModel || response.data.model, response.data.primary_models);
 						var models = response.data.available_models || {};
 						var modelName = models[conversationModel] || conversationModel || response.data.model_name;
 						updateModelDescription(modelName, response.data.model_guidance);
@@ -1119,6 +1206,7 @@
 			var $modelSelect = $('#abilities-bridge-model-select');
 			if ($modelSelect.length && $modelSelect.val() !== conversationModel) {
 				$modelSelect.val(conversationModel);
+				renderChoiceButtons('abilities-bridge-model-select');
 				var modelName = $modelSelect.find('option:selected').text() || conversationModel;
 				updateModelDescription(modelName);
 			}
@@ -1144,7 +1232,7 @@
 			success: function(response) {
 				if (response.success) {
 					$providerSelect.val(response.data.provider);
-					updateModelOptions(response.data.available_models, response.data.model);
+					updateModelOptions(response.data.available_models, response.data.model, response.data.primary_models);
 					updateModelDescription(response.data.model_name, response.data.model_guidance);
 				}
 			}
